@@ -12,21 +12,22 @@ with open("welcome.json", "r") as f:
     s = json.load(f)
 
 # Loads one quotes file. Quotes are separated by blank lines and may span multiple lines.
-def load_quotes(fn):
-    with open(fn, "r") as f:
-        return [q.strip() for q in f.read().replace("\r\n", "\n").split("\n\n") if q.strip()]
+#def load_quotes(fn):
+#    with open(fn, "r") as f:
+#        return [q.strip() for q in f.read().replace("\r\n", "\n").split("\n\n") if q.strip()]
 
-quotes_files = s.get("quotes_files", s.get("quotes_file", "quotes.txt"))
-if isinstance(quotes_files, str):
-    quotes_files = [quotes_files]
-quotes = []
-for qf in quotes_files:
-    quotes += load_quotes(qf)
+#quotes_files = s.get("quotes_files", s.get("quotes_file", "quotes.txt"))
+#if isinstance(quotes_files, str):
+#    quotes_files = [quotes_files]
+#quotes = []
+#for qf in quotes_files:
+#    quotes += load_quotes(qf)
 
 headers = {"Authorization": f"Bearer {s['API_KEY']}", "Content-Type": "application/json"}
 
 # Waits for a user to arrive home, or leave the home.
 def wait_for_arrive_or_leave():
+    print("wait_for_arrive_or_leave")
     last_absence = time.time()
     prev_presence = 1
     while(True):
@@ -39,9 +40,11 @@ def wait_for_arrive_or_leave():
         presence = lst["2B_pg"]["value"]    # Presence is generic presence in the house.
         mhall = lst["2B_bh"]["value"]       # mhall is motion in the hallway.
         if prev_presence == 0 and presence == 1:
+            print("arrive")
             return "arrive"
         prev_presence = presence
         if mhall and time.time() - last_absence > 300:
+            print("leave")
             return "leave"
         if not presence:
             last_absence = time.time()
@@ -155,8 +158,8 @@ while True:
         sys += text(s["prompt_leavehome"]) + "\n\n"
     sys += text(s["prompt_about"]) + "\n\n"
 
-    sys += "Include the following quote in your reply:\n"
-    sys += random.choice(quotes) + "\n\n"
+    #sys += "Include the following quote in your reply:\n"
+    #sys += random.choice(quotes) + "\n\n"
 
     sys += text(s["prompt_measurement"]) + "\n"
 
@@ -176,12 +179,14 @@ while True:
         "stream": False,
         "tools":[{"type":"connector", "connector_id":"jdalink_2360"}]
     }
+    print("request.post()")
     response = requests.post(
         "https://api.mistral.ai/v1/chat/completions",
         headers=headers,
-        json=payload
+        json=payload,
+        timeout=(5,120)
     ).json()
-    
+    print("response received")
     #print(response)
         
     def get_text(msg):
@@ -206,12 +211,16 @@ while True:
     for oud, nieuw in Translation.items():
         reply = reply.replace(oud, nieuw)
 
-    with open(s["printer"], 'wb') as p:
-        p.write((timestr + "\n").encode("ascii"))
-        lines = textwrap.wrap(reply, width=80, break_long_words=False, break_on_hyphens=False)
-        for line in lines:
-            p.write((line[:80] + "\n").encode("ascii", "replace"))
-        p.write(("\n\n\n\n\n").encode("ascii", "replace"))
-        p.flush()
+    try:
+        with open(s["printer"], 'wb') as p:
+            p.write((timestr + "\n").encode("ascii"))
+            lines = textwrap.wrap(reply, width=80, break_long_words=False, break_on_hyphens=False)
+            for line in lines:
+                p.write((line[:80] + "\n").encode("ascii", "replace"))
+            p.write(("\n\n\n\n\n").encode("ascii", "replace"))
+            p.flush()
+    except:
+        print("Error printing! Is the printer connected?")
+        pass
 
     pol = wait_for_arrive_or_leave()

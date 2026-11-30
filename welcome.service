@@ -11,8 +11,10 @@ User=you
 # Replace "you" with the actual path.
 WorkingDirectory=/home/you/projects/welcome 
 ExecStart=./server.py 
-Restart=on-failure 
-RestartSec=10 
+Restart=always 
+RestartSec=30 
+StartLimitIntervalSec=10min
+StartLimitBurst=3
  
 [Install] 
 WantedBy=multi-user.target
